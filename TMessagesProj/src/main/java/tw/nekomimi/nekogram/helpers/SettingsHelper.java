@@ -38,6 +38,11 @@ import tw.nekomimi.nekogram.settings.NekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoTranslatorSettingsActivity;
 import tw.nekomimi.nekogram.settings.SidebarMenuActivity;
 import tw.nekomimi.nekogram.filters.RegexFiltersSettingActivity;
+import tw.nekomimi.nekogram.xmods.XModsActivity;
+import tw.nekomimi.nekogram.xmods.XModsDeletedDialogsActivity;
+import tw.nekomimi.nekogram.xmods.XModsMediaTransformerActivity;
+import tw.nekomimi.nekogram.xmods.XModsSpyModeActivity;
+import tw.nekomimi.nekogram.xmods.XModsUserInfoActivity;
 
 public class SettingsHelper {
 
@@ -91,6 +96,23 @@ public class SettingsHelper {
                 case "general":
                 case "g":
                     fragment = nekox_fragment = new NekoGeneralSettingsActivity();
+                    break;
+                case "extended":
+                case "xmods":
+                case "x":
+                    fragment = nekox_fragment = new XModsActivity();
+                    break;
+                case "xmods_userinfo":
+                    fragment = nekox_fragment = new XModsUserInfoActivity();
+                    break;
+                case "xmods_mt":
+                    fragment = nekox_fragment = new XModsMediaTransformerActivity();
+                    break;
+                case "xmods_spy":
+                    fragment = nekox_fragment = new XModsSpyModeActivity();
+                    break;
+                case "xmods_deleted":
+                    fragment = nekox_fragment = new XModsDeletedDialogsActivity();
                     break;
                 case "translator":
                 case "translate":
@@ -198,12 +220,17 @@ public class SettingsHelper {
                 new NekoChatSettingsActivity(),
                 new NekoExperimentalSettingsActivity(),
                 new NekoTranslatorSettingsActivity(),
+                new XModsActivity(),
                 // 子设置页：入口行已在父页面可搜，这里只补充索引其内部选项。
                 new GhostModeActivity(),
                 new MainTabsCustomizeActivity(),
                 new RegexFiltersSettingActivity(),
+                new XModsUserInfoActivity(),
+                new XModsMediaTransformerActivity(),
+                new XModsSpyModeActivity(),
+                new XModsDeletedDialogsActivity(),
         };
-        final int topPageCount = 7;
+        final int topPageCount = 8;
 
         for (int idx = 0; idx < pages.length; idx++) {
             BaseNekoXSettingsActivity fragment = pages[idx];

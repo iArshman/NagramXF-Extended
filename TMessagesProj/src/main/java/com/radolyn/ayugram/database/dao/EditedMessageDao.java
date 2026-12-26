@@ -56,4 +56,19 @@ public interface EditedMessageDao {
 
     @Query("SELECT COUNT(*) FROM editedmessage")
     int getTotalCount();
+
+    @Query("SELECT DISTINCT dialogId FROM editedmessage WHERE userId = :userId")
+    List<Long> getDialogIds(long userId);
+
+    @Query("SELECT COUNT(*) FROM editedmessage WHERE userId = :userId AND dialogId = :dialogId")
+    int countByDialog(long userId, long dialogId);
+
+    @Query("DELETE FROM editedmessage")
+    void deleteAll();
+
+    @Query("SELECT DISTINCT userId FROM editedmessage")
+    List<Long> getDistinctUserIds();
+
+    @Query("SELECT COUNT(*) FROM editedmessage WHERE userId = :userId")
+    int getCountForUser(long userId);
 }

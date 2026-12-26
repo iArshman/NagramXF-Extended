@@ -13,6 +13,7 @@ import org.telegram.tgnet.ConnectionsManager;
 
 import java.util.List;
 
+import tw.nekomimi.nekogram.xmods.XSpyModeHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 public final class AyuSpyController {
@@ -25,7 +26,7 @@ public final class AyuSpyController {
     }
 
     public static void onOutboxRead(int account, long dialogId, List<Integer> messageIds) {
-        if (!isEnabled() || messageIds == null || messageIds.isEmpty()) {
+        if (!isEnabled() || !XSpyModeHelper.shouldTrackDialog(account, dialogId) || messageIds == null || messageIds.isEmpty()) {
             return;
         }
         long selfUserId = UserConfig.getInstance(account).getClientUserId();
@@ -34,7 +35,7 @@ public final class AyuSpyController {
     }
 
     public static void onContentsRead(int account, long dialogId, List<Integer> messageIds) {
-        if (!isEnabled() || messageIds == null || messageIds.isEmpty()) {
+        if (!isEnabled() || !XSpyModeHelper.shouldTrackDialog(account, dialogId) || messageIds == null || messageIds.isEmpty()) {
             return;
         }
         long selfUserId = UserConfig.getInstance(account).getClientUserId();

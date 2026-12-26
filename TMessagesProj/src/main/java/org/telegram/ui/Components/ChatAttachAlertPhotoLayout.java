@@ -65,6 +65,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import tw.nekomimi.nekogram.xmods.XMediaTransformer;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -831,6 +832,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         qualityItem = parentAlert.selectedMenuItem.addSubItem(quality, R.drawable.menu_quality_hd, getString(R.string.SendInHighQuality));
         parentAlert.selectedMenuItem.addSubItem(caption, captionItem);
         starsItem = parentAlert.selectedMenuItem.addSubItem(stars, R.drawable.menu_feature_paid, getString(R.string.PaidMediaButton));
+        XMediaTransformer.addHeaderItems(parentAlert.selectedMenuItem);
         parentAlert.selectedMenuItem.setFitSubItems(true);
 
         gridView = new RecyclerListView(context, resourcesProvider) {
@@ -3586,6 +3588,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onMenuItemClick(int id) {
+        if (XMediaTransformer.onHeaderItem(id, parentAlert, this)) {
+            parentAlert.closeHeaderMenu();
+            return;
+        }
         if (id == caption) {
             parentAlert.setCaptionAbove(!parentAlert.captionAbove);
             captionItem.setState(!parentAlert.captionAbove, true);
@@ -3821,6 +3827,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onSelectedItemsCountChanged(int count) {
+        XMediaTransformer.updateHeaderItems(parentAlert.selectedMenuItem, parentAlert.editingMessageObject == null ? selectedPhotos : new HashMap<>(), parentAlert.getBaseFragment());
         final boolean hasCompress;
         final boolean hasGroup;
         if (count <= 1 || parentAlert.editingMessageObject != null) {
@@ -4234,6 +4241,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     @Override
     public void onHide() {
         isHidden = true;
+        XMediaTransformer.hideHeaderItems(parentAlert.selectedMenuItem);
         // the preview of the selected photos is still the gallery: the camera only pauses there; another tab releases it
         final boolean releaseCamera = !(parentAlert.getNextAttachLayout() instanceof ChatAttachAlertPhotoLayoutPreview) && !cameraOpened;
         if (!releaseCamera) {

@@ -1,6 +1,8 @@
 
 package org.telegram.ui.Adapters;
 
+import tw.nekomimi.nekogram.xmods.XHideAccounts;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.text.TextUtils;
@@ -230,7 +232,7 @@ public class DrawerLayoutAdapter extends RecyclerListView.SelectionAdapter imple
     private void resetItems() {
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (PasscodeHelper.isAccountHidden(a)) continue;
+            if (PasscodeHelper.isAccountHidden(a) || XHideAccounts.isHidden(a)) continue;
             if (UserConfig.getInstance(a).isClientActivated()) {
                 accountNumbers.add(a);
             }

@@ -194,6 +194,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XMediaTransformer;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
 import tw.nekomimi.nekogram.llm.LlmConfig;
 import tw.nekomimi.nekogram.translate.Translator;
@@ -4115,6 +4116,12 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         }
                 );
             }
+            XMediaTransformer.populateAttachAlertOptions(
+                    this, chatActivity, currentAccount, dialogId, options,
+                    messageSendPreview, currentAttachLayout, photoLayout, photoPreviewLayout,
+                    audioLayout, documentLayout, messageObjects, writeButton,
+                    commentTextView, effectId, isCaptionAbove()
+            );
             options.setupSelectors();
             messageSendPreview.setItemOptions(options);
 

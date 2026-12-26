@@ -88,6 +88,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XModsConfig;
+import tw.nekomimi.nekogram.xmods.XMsgsDeleterHelper;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.parts.MessageTransKt;
 import xyz.nextalone.nagram.NaConfig;
@@ -326,18 +328,22 @@ public class MessageHelper extends BaseController {
     }
 
     public void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, Theme.ResourcesProvider resourcesProvider) {
-        createDeleteHistoryAlert(fragment, chat, forumTopic, mergeDialogId, -1, resourcesProvider);
+        createDeleteHistoryAlert(fragment, chat, null, forumTopic, mergeDialogId, 0, resourcesProvider);
     }
 
-    private void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int before, Theme.ResourcesProvider resourcesProvider) {
-        if (fragment == null || fragment.getParentActivity() == null || chat == null) {
+    public void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.User user, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int threadId, Theme.ResourcesProvider resourcesProvider) {
+        createDeleteHistoryAlert(fragment, chat, forumTopic, mergeDialogId, -1, resourcesProvider, chat == null ? user : null, threadId, new int[2]);
+    }
+
+    private void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int before, Theme.ResourcesProvider resourcesProvider, TLRPC.User user, int threadId, int[] xOpts) {
+        if (fragment == null || fragment.getParentActivity() == null || chat == null && user == null) {
             return;
         }
 
         Context context = fragment.getParentActivity();
         AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
 
-        CheckBoxCell cell = before == -1 && forumTopic == null && ChatObject.isChannel(chat) && ChatObject.canUserDoAction(chat, ChatObject.ACTION_DELETE_MESSAGES) ? new CheckBoxCell(context, 1, resourcesProvider) : null;
+        CheckBoxCell cell = before == -1 && forumTopic == null && threadId == 0 && ChatObject.isChannel(chat) && ChatObject.canUserDoAction(chat, ChatObject.ACTION_DELETE_MESSAGES) ? new CheckBoxCell(context, 1, resourcesProvider) : null;
 
         TextView messageTextView = new TextView(context);
         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
@@ -353,11 +359,46 @@ public class MessageHelper extends BaseController {
                 }
             }
         };
-        builder.setView(frameLayout);
+        if (XModsConfig.msgsDeleterEnabled.Bool()) {
+            android.widget.LinearLayout xLayout = new android.widget.LinearLayout(context);
+            xLayout.setOrientation(android.widget.LinearLayout.VERTICAL);
+            xLayout.addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            org.telegram.ui.Cells.TextSettingsCell xType = new org.telegram.ui.Cells.TextSettingsCell(context, resourcesProvider);
+            CheckBoxCell xKeep = new CheckBoxCell(context, 1, resourcesProvider);
+            Runnable xRefresh = () -> {
+                xType.setTextAndValue(getString(R.string.XModsDelTypeRow), XMsgsDeleterHelper.getTitle(xOpts[0]), false);
+                if (cell != null) {
+                    cell.setVisibility(xOpts[0] == 0 && xOpts[1] == 0 ? View.VISIBLE : View.INVISIBLE);
+                }
+            };
+            xType.setBackground(Theme.getSelectorDrawable(false));
+            xType.setOnClickListener(v -> XMsgsDeleterHelper.pickCategory(context, resourcesProvider, which -> {
+                xOpts[0] = which;
+                xRefresh.run();
+            }));
+            xKeep.setBackground(Theme.getSelectorDrawable(false));
+            xKeep.setText(getString(R.string.XModsDelKeepCopy), "", xOpts[1] == 1, false);
+            xKeep.setPadding(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(8), 0);
+            xKeep.setOnClickListener(v -> {
+                xOpts[1] ^= 1;
+                xKeep.setChecked(xOpts[1] == 1, true);
+                xRefresh.run();
+            });
+            xRefresh.run();
+            xLayout.addView(xType, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+            xLayout.addView(xKeep, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            builder.setView(xLayout);
+        } else {
+            builder.setView(frameLayout);
+        }
 
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setTextSize(AndroidUtilities.dp(12));
-        avatarDrawable.setInfo(chat);
+        if (user != null) {
+            avatarDrawable.setInfo(user);
+        } else {
+            avatarDrawable.setInfo(chat);
+        }
 
         BackupImageView imageView = new BackupImageView(context);
         imageView.setRoundRadius(AndroidUtilities.dp(20));
@@ -368,7 +409,7 @@ public class MessageHelper extends BaseController {
                 ForumUtilities.setTopicIcon(imageView, forumTopic, false, true, resourcesProvider);
             }
         } else {
-            imageView.setForUserOrChat(chat, avatarDrawable);
+            imageView.setForUserOrChat(user != null ? user : chat, avatarDrawable);
         }
         frameLayout.addView(imageView, LayoutHelper.createFrame(40, 40, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 22, 5, 22, 0));
 
@@ -401,15 +442,15 @@ public class MessageHelper extends BaseController {
         if (before > 0) {
             messageTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.DeleteAllFromSelfAlertBefore, LocaleController.formatDateForBan(before))));
         } else {
-            messageTextView.setText(AndroidUtilities.replaceTags(getString(R.string.DeleteAllFromSelfAlert)));
+            messageTextView.setText(AndroidUtilities.replaceTags(getString(user != null ? R.string.XModsDelPrivateAlert : R.string.DeleteAllFromSelfAlert)));
         }
 
-        builder.setNeutralButton(getString(R.string.DeleteAllFromSelfBefore), (dialog, which) -> showBeforeDatePickerAlert(fragment, before1 -> createDeleteHistoryAlert(fragment, chat, forumTopic, mergeDialogId, before1, resourcesProvider)));
+        builder.setNeutralButton(getString(R.string.DeleteAllFromSelfBefore), (dialog, which) -> showBeforeDatePickerAlert(fragment, before1 -> createDeleteHistoryAlert(fragment, chat, forumTopic, mergeDialogId, before1, resourcesProvider, user, threadId, xOpts)));
         builder.setPositiveButton(getString(R.string.DeleteAll), (dialogInterface, i) -> {
-            if (cell != null && cell.isChecked()) {
+            if (cell != null && cell.isChecked() && xOpts[0] == 0 && xOpts[1] == 0) {
                 showDeleteHistoryBulletin(fragment, 0, false, () -> getMessagesController().deleteUserChannelHistory(chat, getUserConfig().getCurrentUser(), null, 0), resourcesProvider);
             } else {
-                deleteUserHistoryWithSearch(fragment, -chat.id, forumTopic != null ? forumTopic.id : 0, mergeDialogId, before == -1 ? getConnectionsManager().getCurrentTime() : before, (count, deleteAction) -> showDeleteHistoryBulletin(fragment, count, true, deleteAction, resourcesProvider));
+                deleteUserHistoryWithSearch(fragment, user != null ? user.id : -chat.id, forumTopic != null ? forumTopic.id : threadId, mergeDialogId, before == -1 ? getConnectionsManager().getCurrentTime() : before, (count, deleteAction) -> showDeleteHistoryBulletin(fragment, count, true, deleteAction, resourcesProvider), xOpts);
             }
         });
         builder.setNegativeButton(getString(R.string.Cancel), null);
@@ -509,14 +550,14 @@ public class MessageHelper extends BaseController {
         Bulletin.make(fragment, buttonLayout, Bulletin.DURATION_PROLONG).show();
     }
 
-    private void deleteUserHistoryWithSearch(BaseFragment fragment, final long dialogId, int replyMessageId, final long mergeDialogId, int before, SearchMessagesResultCallback callback) {
+    private void deleteUserHistoryWithSearch(BaseFragment fragment, final long dialogId, int replyMessageId, final long mergeDialogId, int before, SearchMessagesResultCallback callback, int[] xOpts) {
         Utilities.globalQueue.postRunnable(() -> {
             ArrayList<Integer> messageIds = new ArrayList<>();
             var latch = new CountDownLatch(1);
             AtomicBoolean errored = new AtomicBoolean(false);
             var peer = getMessagesController().getInputPeer(dialogId);
             var fromId = MessagesController.getInputPeer(getUserConfig().getCurrentUser());
-            doSearchMessages(fragment, latch, messageIds, peer, replyMessageId, fromId, before, Integer.MAX_VALUE, errored);
+            doSearchMessages(fragment, latch, messageIds, peer, replyMessageId, fromId, before, Integer.MAX_VALUE, errored, xOpts);
             try {
                 latch.await();
             } catch (Exception e) {
@@ -531,7 +572,9 @@ public class MessageHelper extends BaseController {
                 Runnable deleteAction = () -> {
                     for (ArrayList<Integer> list : lists) {
                         for (int msgId : list) {
-                            AyuState.permitDeleteMessage(dialogId, msgId);
+                            if (xOpts[1] == 0) {
+                                AyuState.permitDeleteMessage(dialogId, msgId);
+                            }
                         }
                         getMessagesController().deleteMessages(list, null, null, dialogId, 0, true, 0);
                     }
@@ -542,7 +585,7 @@ public class MessageHelper extends BaseController {
                 AndroidUtilities.runOnUIThread(() -> callback.run(0, () -> {}));
             }
             if (mergeDialogId != 0) {
-                deleteUserHistoryWithSearch(fragment, mergeDialogId, 0, 0, before, null);
+                deleteUserHistoryWithSearch(fragment, mergeDialogId, 0, 0, before, null, xOpts);
             }
         });
     }
@@ -551,7 +594,7 @@ public class MessageHelper extends BaseController {
         void run(int count, Runnable deleteAction);
     }
 
-    private void doSearchMessages(BaseFragment fragment, CountDownLatch latch, ArrayList<Integer> messageIds, TLRPC.InputPeer peer, int replyMessageId, TLRPC.InputPeer fromId, int before, int offsetId, AtomicBoolean errored) {
+    private void doSearchMessages(BaseFragment fragment, CountDownLatch latch, ArrayList<Integer> messageIds, TLRPC.InputPeer peer, int replyMessageId, TLRPC.InputPeer fromId, int before, int offsetId, AtomicBoolean errored, int[] xOpts) {
         var req = new TLRPC.TL_messages_search();
         req.peer = peer;
         req.limit = 100;
@@ -560,7 +603,7 @@ public class MessageHelper extends BaseController {
         req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
         long dialogId = DialogObject.getPeerDialogId(peer);
         boolean isMonoForum = getMessagesStorage().isMonoForum(dialogId);
-        if (!isMonoForum) {
+        if (!isMonoForum && dialogId < 0) {
             req.from_id = fromId;
             req.flags |= 1;
         }
@@ -584,7 +627,7 @@ public class MessageHelper extends BaseController {
                 var newOffsetId = offsetId;
                 for (TLRPC.Message message : res.messages) {
                     newOffsetId = Math.min(newOffsetId, message.id);
-                    if (!message.out || message.post || message.date >= before) {
+                    if (!message.out || message.post || message.date >= before || !XMsgsDeleterHelper.matches(message, xOpts[0])) {
                         continue;
                     }
                     messageIds.add(message.id);
@@ -593,7 +636,7 @@ public class MessageHelper extends BaseController {
                     latch.countDown();
                     return;
                 }
-                doSearchMessages(fragment, latch, messageIds, peer, replyMessageId, fromId, before, newOffsetId, errored);
+                doSearchMessages(fragment, latch, messageIds, peer, replyMessageId, fromId, before, newOffsetId, errored, xOpts);
             } else {
                 if (error != null) {
                     errored.set(true);

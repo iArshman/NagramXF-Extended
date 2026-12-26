@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import tw.nekomimi.nekogram.xmods.XHideAccounts;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -300,6 +302,8 @@ import me.vkryl.android.util.ClickHelper;
 import me.vkryl.core.BitwiseUtils;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XDeletedDialogsHelper;
+import tw.nekomimi.nekogram.xmods.XModsConfig;
 import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.helpers.JoinOfficialChannelHelper;
 import tw.nekomimi.nekogram.ChatHistoryActivity;
@@ -5504,7 +5508,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         };
         dialogStoriesCell.setActionBar(actionBar);
-        dialogStoriesCell.setMenuItemsOffset(isArchive() ? dp(68) : dpf2(16.66f));
+        dialogStoriesCell.setMenuItemsOffset((isArchive() || (useHomeDrawer() && XModsConfig.classicStoriesHeader.Bool())) ? dp(68) : dpf2(16.66f));
         dialogStoriesCell.allowGlobalUpdates = false;
         dialogStoriesCell.setVisibility(View.GONE);
         animateToHasStories = false;
@@ -7321,6 +7325,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (dialogStoriesCell != null) {
+            dialogStoriesCell.setMenuItemsOffset((isArchive() || (useHomeDrawer() && XModsConfig.classicStoriesHeader.Bool())) ? dp(68) : dpf2(16.66f));
+            if (dialogStoriesCellVisible) {
+                dialogStoriesCell.updateItems(false, true);
+            }
+        }
         updateHomeDrawerAvailability();
         listViewTick();
         if (dialogStoriesCell != null) {
@@ -8358,6 +8368,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             if ((!getMessagesController().isForum(dialogId) && !getMessagesController().isCommunity(dialogId) || isBotForumWithEmptyTopics(dialogId)) && (!selectedDialogs.isEmpty() || (initialDialogsType == DIALOGS_TYPE_FORWARD && selectAlertString != null))) {
                 if (!selectedDialogs.contains(dialogId) && !checkCanWrite(dialogId)) {
+                    return;
+                }
+                if (!selectedDialogs.contains(dialogId) && initialDialogsType == DIALOGS_TYPE_FORWARD && XDeletedDialogsHelper.shouldConfirmForward(currentAccount, dialogId)) {
+                    final long fDialogId = dialogId;
+                    final View fView = view;
+                    final RecyclerListView.Adapter fAdapter = adapter;
+                    XDeletedDialogsHelper.showConfirmForwardDialog(DialogsActivity.this, () -> {
+                        boolean checked2 = addOrRemoveSelectedDialog(fDialogId, fView);
+                        if (searchViewPager != null && fAdapter == searchViewPager.dialogsSearchAdapter) {
+                            actionBar.closeSearchField();
+                            findAndUpdateCheckBox(fDialogId, checked2);
+                        }
+                        updateSelectedCount();
+                    });
                     return;
                 }
                 boolean checked = addOrRemoveSelectedDialog(dialogId, view);
@@ -10488,7 +10512,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (addToFolderItem != null) {
-            if (folderId == 1 || filterTabsView != null && getFilterTabsVisibilityFactor(false) > 0.5f && filterTabsView.currentTabIsDefault() && !FiltersListBottomSheet.getCanAddDialogFilters(this, selectedDialogs).isEmpty()) {
+            if (folderId == 1 || filterTabsView != null && getFilterTabsVisibilityFactor(false) > 0.5f && (filterTabsView.currentTabIsDefault() || XModsConfig.addToFolderAllTabs.Bool()) && !FiltersListBottomSheet.getCanAddDialogFilters(this, selectedDialogs).isEmpty()) {
                 addToFolderItem.setVisibility(View.VISIBLE);
             } else {
                 addToFolderItem.setVisibility(View.GONE);
@@ -11609,7 +11633,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             return dialogs;
         } else if (dialogsType == DIALOGS_TYPE_FORWARD) {
-            return messagesController.dialogsForward;
+            return XDeletedDialogsHelper.filterIfNeeded(currentAccount, messagesController.dialogsForward, true);
         } else if (dialogsType == DIALOGS_TYPE_USERS_ONLY || dialogsType == DIALOGS_TYPE_IMPORT_HISTORY_USERS) {
             return messagesController.dialogsUsersOnly;
         } else if (dialogsType == DIALOGS_TYPE_CHANNELS_ONLY) {
@@ -11622,7 +11646,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return messagesController.getDialogs(folderId);
             } else {
                 if (initialDialogsType == DIALOGS_TYPE_FORWARD) {
-                    return dialogFilter.dialogsForward;
+                    return XDeletedDialogsHelper.filterIfNeeded(currentAccount, dialogFilter.dialogsForward, true);
                 }
                 return dialogFilter.dialogs;
             }
@@ -12343,6 +12367,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public void didSelectResult(final long dialogId, long topicId, boolean useAlert, final boolean param, TopicsFragment topicsFragment) {
         if (!checkCanWrite(dialogId)) {
+            return;
+        }
+        if (initialDialogsType == DIALOGS_TYPE_FORWARD && XDeletedDialogsHelper.shouldConfirmForward(currentAccount, dialogId)) {
+            XDeletedDialogsHelper.showConfirmForwardDialog(this, () -> {
+                XDeletedDialogsHelper.markForwardConfirmed(dialogId);
+                didSelectResult(dialogId, topicId, useAlert, param, topicsFragment);
+            });
             return;
         }
         if (initialDialogsType == DIALOGS_TYPE_IMPORT_HISTORY_GROUPS || initialDialogsType == DIALOGS_TYPE_IMPORT_HISTORY_USERS || initialDialogsType == DIALOGS_TYPE_IMPORT_HISTORY) {
@@ -15119,6 +15150,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (XHideAccounts.isHidden(a)) continue;
             if (UserConfig.getInstance(a).isClientActivated()) {
                 accountNumbers.add(a);
             }

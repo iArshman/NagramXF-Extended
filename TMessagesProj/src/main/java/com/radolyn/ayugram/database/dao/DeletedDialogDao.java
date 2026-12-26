@@ -46,4 +46,16 @@ public interface DeletedDialogDao {
 
     @Query("UPDATE DeletedDialog SET folderId = :folderId WHERE userId = :userId AND dialogId IN (:dialogIds)")
     void updateDialogsFolder(long userId, List<Long> dialogIds, int folderId);
+
+    @Query("SELECT * FROM DeletedDialog ORDER BY entityCreateDate DESC")
+    List<DeletedDialog> getAllAnyUser();
+
+    @Query("SELECT DISTINCT userId FROM DeletedDialog")
+    List<Long> getDistinctUserIds();
+
+    @Query("SELECT COUNT(*) FROM DeletedDialog WHERE userId = :userId")
+    int getDeletedCountForUser(long userId);
+
+    @Query("DELETE FROM DeletedDialog WHERE userId = :userId")
+    void deleteByUser(long userId);
 }

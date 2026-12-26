@@ -146,6 +146,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XNoCallsHelper;
+import tw.nekomimi.nekogram.xmods.XUserInfoSaver;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
 import tw.nekomimi.nekogram.helpers.LocalNameHelper;
@@ -5849,6 +5851,7 @@ public class MessagesController extends BaseController implements NotificationCe
         int reqId = getConnectionsManager().sendRequest(request, (response, error) -> {
             if (error == null) {
                 TLRPC.TL_messages_chatFull res = (TLRPC.TL_messages_chatFull) response;
+                XNoCallsHelper.sanitizeResponse(res);
                 getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);
                 getMessagesStorage().updateChatInfo(res.full_chat, false);
                 getStoriesController().updateStoriesFromFullPeer(dialogId, res.full_chat.stories);
@@ -5972,6 +5975,7 @@ public class MessagesController extends BaseController implements NotificationCe
         int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
             if (error == null) {
                 TLRPC.TL_users_userFull res = (TLRPC.TL_users_userFull) response;
+                XNoCallsHelper.sanitizeResponse(res);
                 TLRPC.UserFull userFull = res.full_user;
                 for (int a = 0, N = res.users.size(); a < N; a++) {
                     final TLRPC.User u = res.users.get(a);
@@ -6250,6 +6254,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (settings == null) {
             return;
         }
+        settings = XUserInfoSaver.onSavePeerSettings(dialogId, settings);
         final SharedPreferences.Editor editor = notificationsPreferences.edit();
         if (settings.business_bot_id != 0) {
             editor.putLong("dialog_botid" + dialogId, settings.business_bot_id);
@@ -6438,9 +6443,9 @@ public class MessagesController extends BaseController implements NotificationCe
     public TLRPC.PeerSettings getPeerSettings(long dialogId) {
         TLRPC.UserFull userFull = getUserFull(dialogId);
         if (userFull != null && userFull.settings != null) {
-            return userFull.settings;
+            return XUserInfoSaver.onGetPeerSettings(dialogId, userFull.settings);
         }
-        return userPeerSettings.get(dialogId);
+        return XUserInfoSaver.onGetPeerSettings(dialogId, userPeerSettings.get(dialogId));
     }
 
     public void loadPeerSettings(TLRPC.User currentUser, TLRPC.Chat currentChat) {
@@ -18683,6 +18688,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 updatesOnMainThread.add(baseUpdate);
             } else if (baseUpdate instanceof TL_update.TL_updatePhoneCallSignalingData) {
+                if (XNoCallsHelper.shouldDropUpdate(baseUpdate)) {
+                    continue;
+                }
                 // Handed to the call here, not batched for the UI thread: every signaling leg of a call waits for
                 // this delivery, and the UI thread is busiest while a call starts. iOS delivers it off the main
                 // thread too (CallSessionManager.addCallSignalingData). VoIPService keeps data that arrives before
@@ -19473,6 +19481,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         TL_update.TL_updateEditForumTopic update = (TL_update.TL_updateEditForumTopic) baseUpdate;
                         getTopicsController().onTopicEditedServerSide(DialogObject.getPeerDialogId(update.peer), update);
                     } else if (baseUpdate instanceof TL_update.TL_updateGroupCallParticipants) {
+                        if (XNoCallsHelper.shouldDropUpdate(baseUpdate)) {
+                            continue;
+                        }
                         TL_update.TL_updateGroupCallParticipants update = (TL_update.TL_updateGroupCallParticipants) baseUpdate;
                         ChatObject.Call call = groupCalls.get(update.call.id);
                         if (call != null) {
@@ -19482,6 +19493,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             VoIPService.getSharedInstance().onGroupCallParticipantsUpdate(update);
                         }
                     } else if (baseUpdate instanceof TL_update.TL_updateGroupCall) {
+                        if (XNoCallsHelper.shouldDropUpdate(baseUpdate)) {
+                            continue;
+                        }
                         TL_update.TL_updateGroupCall update = (TL_update.TL_updateGroupCall) baseUpdate;
                         if (update.live_story) {
                             getNotificationCenter().postNotificationName(NotificationCenter.storyGroupCallUpdated, DialogObject.getPeerDialogId(update.peer), update.call);
@@ -19504,6 +19518,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             VoIPService.getSharedInstance().onGroupCallUpdated(update.call);
                         }
                     } else if (baseUpdate instanceof TL_update.TL_updatePhoneCall) {
+                        if (XNoCallsHelper.shouldDropUpdate(baseUpdate)) {
+                            continue;
+                        }
                         TL_update.TL_updatePhoneCall upd = (TL_update.TL_updatePhoneCall) baseUpdate;
                         TL_phone.PhoneCall call = upd.phone_call;
                         VoIPService svc = VoIPService.getSharedInstance();

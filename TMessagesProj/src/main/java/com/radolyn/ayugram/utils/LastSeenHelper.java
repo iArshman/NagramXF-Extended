@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import tw.nekomimi.nekogram.xmods.XSpyModeHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 public class LastSeenHelper {
@@ -64,12 +65,31 @@ public class LastSeenHelper {
         });
     }
 
+    public static void xRemoveUsers(java.util.List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) return;
+        synchronized (cache) {
+            for (Long id : userIds) {
+                if (id != null) cache.delete(id);
+            }
+        }
+        synchronized (pending) {
+            for (Long id : userIds) {
+                if (id != null) pending.delete(id);
+            }
+        }
+    }
+
+    public static void xClearAll() {
+        synchronized (cache) { cache.clear(); }
+        synchronized (pending) { pending.clear(); }
+    }
+
     public static void saveLastSeen(long userId, int timestamp) {
         saveLastSeen(UserConfig.selectedAccount, userId, timestamp);
     }
 
     public static void saveLastSeen(int currentAccount, long userId, int timestamp) {
-        if (!NaConfig.INSTANCE.getSaveLocalLastSeen().Bool() || timestamp < MIN_LAST_SEEN_TIMESTAMP) {
+        if (!NaConfig.INSTANCE.getSaveLocalLastSeen().Bool() || !XSpyModeHelper.shouldTrackDialog(currentAccount, userId) || timestamp < MIN_LAST_SEEN_TIMESTAMP) {
             return;
         }
         if (UserConfig.getInstance(currentAccount).getClientUserId() == userId) {

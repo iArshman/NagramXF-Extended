@@ -32,6 +32,8 @@ final class RoundVideoOverlayRenderer {
     private static final long TEMPORAL_RESET_NS = 100_000_000L;
     private static final double TEMPORAL_TIME_CONSTANT_NS = 280_000_000.0;
     private static final int LOGO_FRAME_COUNT = 27;
+    static final ThreadLocal<Boolean> X_SAMPLER_2D = new ThreadLocal<>();
+    private final boolean xSampler2d = Boolean.TRUE.equals(X_SAMPLER_2D.get());
 
     private static final int TEXTURE_BLUR = 0;
     private static final int TEXTURE_BLUR_TEMP = 1;
@@ -839,9 +841,9 @@ final class RoundVideoOverlayRenderer {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textures[textureIndex]);
     }
 
-    private static void bindExternalTexture(int unit, int texture) {
+    private void bindExternalTexture(int unit, int texture) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit);
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
+        GLES20.glBindTexture(xSampler2d ? GLES20.GL_TEXTURE_2D : GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
     }
 
     private void attach(int textureIndex) {
@@ -1412,6 +1414,10 @@ final class RoundVideoOverlayRenderer {
     }
 
     private static int createShader(int type, @NonNull String source) {
+        if (Boolean.TRUE.equals(X_SAMPLER_2D.get())) {
+            source = source.replace("#extension GL_OES_EGL_image_external : require\n", "")
+                    .replace("samplerExternalOES", "sampler2D");
+        }
         int shader = GLES20.glCreateShader(type);
         GLES20.glShaderSource(shader, source);
         GLES20.glCompileShader(shader);

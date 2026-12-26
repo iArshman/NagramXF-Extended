@@ -34,6 +34,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
+import tw.nekomimi.nekogram.xmods.XDeletedDialogsHelper;
+import tw.nekomimi.nekogram.xmods.XSpyModeHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 public class DeletedDialogService {
@@ -116,6 +118,9 @@ public class DeletedDialogService {
     }
 
     private void saveDeletedDialog(int account, DeletedDialog entity) {
+        if (!XSpyModeHelper.shouldTrackDialog(account, entity.dialogId)) {
+            return;
+        }
         try {
             DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (dao == null) {
@@ -395,6 +400,7 @@ public class DeletedDialogService {
         if (mc.getDialog(entity.dialogId) != null) {
             return;
         }
+        XDeletedDialogsHelper.markDeleted(account, entity.dialogId);
         TLRPC.TL_dialog dialog = mapEntityToDialog(account, entity);
         mc.dialogs_dict.put(dialog.id, dialog);
         mc.getAllDialogs().add(dialog);
@@ -468,6 +474,7 @@ public class DeletedDialogService {
             return;
         }
         ArrayList<Long> ids = new ArrayList<>(dialogIds);
+        XDeletedDialogsHelper.unmarkDeletedBatch(account, ids);
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 DeletedDialogDao dao = AyuData.getDeletedDialogDao();
@@ -490,6 +497,7 @@ public class DeletedDialogService {
         if (dialogIds == null || dialogIds.isEmpty()) {
             return;
         }
+        XDeletedDialogsHelper.unmarkDeletedByUserId(userId, dialogIds);
         try {
             DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (dao != null) {
@@ -501,6 +509,7 @@ public class DeletedDialogService {
     }
 
     public void deleteDialogRecord(int account, long userId, long dialogId) {
+        XDeletedDialogsHelper.unmarkDeleted(account, dialogId);
         try {
             DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (dao != null) {

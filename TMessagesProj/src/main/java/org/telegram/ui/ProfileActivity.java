@@ -387,6 +387,9 @@ import me.vkryl.core.reference.ReferenceList;
 import tw.nekomimi.nekogram.RecentDialogsStore;
 import tw.nekomimi.nekogram.DatacenterActivity;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XContactStatusHelper;
+import tw.nekomimi.nekogram.xmods.XModsConfig;
+import tw.nekomimi.nekogram.xmods.XNoCallsHelper;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.RegexChatFiltersListActivity;
 import tw.nekomimi.nekogram.filters.ShadowBanListActivity;
@@ -753,6 +756,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoHeaderRowEmpty;
     private int infoEndRowEmpty;
     private int phoneRow;
+    private int xMutualRow;
     private int noteRow;
     private int locationRow;
     private int userInfoRow;
@@ -8415,7 +8419,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             o.setScrimViewBackground(listView.getClipBackground(view));
             o.setLongPressSelectionEnabled(false);
             if (position == phoneRow) {
-                if (userInfo != null && userInfo.phone_calls_available) {
+                if (userInfo != null && userInfo.phone_calls_available && !XNoCallsHelper.hidePrivateCallIcons()) {
                     o.add(R.drawable.msg_calls, getString(R.string.CallViaTelegram), () -> {
                         if (getParentActivity() == null) return;
                         VoIPHelper.startCall(user, false, userInfo != null && userInfo.video_calls_available, getParentActivity(), userInfo, getAccountInstance());
@@ -12011,6 +12015,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoHeaderRowEmpty = -1;
         infoEndRowEmpty = -1;
         phoneRow = -1;
+        xMutualRow = -1;
         noteRow = -1;
         userInfoRow = -1;
         locationRow = -1;
@@ -12240,6 +12245,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (!isBot && (hasPhone || !hasInfo) && !hideNumber) {
                     phoneRow = rowCount++;
+                }
+                if (XModsConfig.contactStatusMutual.Bool() && !isBot && !myProfile && user != null && user.mutual_contact) {
+                    xMutualRow = rowCount++;
                 }
                 if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
                     userInfoRow = rowCount++;
@@ -13570,7 +13578,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }*/
                 editItemVisible = getContactsController().contactsDict.get(userId) == null;
 
-                if (userInfo != null && userInfo.phone_calls_available) {
+                if (userInfo != null && userInfo.phone_calls_available && !XNoCallsHelper.hidePrivateCallIcons()) {
                     callItemVisible = true;
                     videoCallItemVisible = userInfo.video_calls_available;
                 }
@@ -13686,7 +13694,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 if (chatInfo != null) {
-                    if (ChatObject.canManageCalls(chat) && chatInfo.call == null) {
+                    if (ChatObject.canManageCalls(chat) && chatInfo.call == null && !XNoCallsHelper.hideGroupCallIcons()) {
                         otherItem.addSubItem(call_item, R.drawable.msg_voicechat, chat.megagroup && !chat.gigagroup ? LocaleController.getString(R.string.StartVoipChat) : LocaleController.getString(R.string.StartVoipChannel));
                         hasVoiceChatItem = true;
                         if (chat.megagroup && !chat.gigagroup) {
@@ -13699,8 +13707,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         otherItem.addSubItem(statistics, R.drawable.msg_stats, LocaleController.getString(R.string.Statistics));
                     }
                     ChatObject.Call call = getMessagesController().getGroupCall(chatId, false);
-                    callItemVisible = call != null;
-                    voiceChatAction = call != null || voiceChatAction;
+                    callItemVisible = call != null && !XNoCallsHelper.hideGroupCallIcons();
+                    voiceChatAction = callItemVisible || voiceChatAction;
                 }
                 if (getMessagesController().getStoriesController().canPostStories(chat)) {
                     otherItem.addSubItem(channel_stories, R.drawable.msg_archive, LocaleController.getString(R.string.OpenChannelArchiveStories));
@@ -13770,14 +13778,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else {
                 if (chatInfo != null) {
-                    if (ChatObject.canManageCalls(chat) && chatInfo.call == null) {
+                    if (ChatObject.canManageCalls(chat) && chatInfo.call == null && !XNoCallsHelper.hideGroupCallIcons()) {
                         otherItem.addSubItem(call_item, R.drawable.msg_voicechat, LocaleController.getString(R.string.StartVoipChat));
                         hasVoiceChatItem = true;
                         voiceChatAction = true;
                     }
                     ChatObject.Call call = getMessagesController().getGroupCall(chatId, false);
-                    callItemVisible = call != null;
-                    voiceChatAction = call != null || voiceChatAction;
+                    callItemVisible = call != null && !XNoCallsHelper.hideGroupCallIcons();
+                    voiceChatAction = callItemVisible || voiceChatAction;
                 }
                 if (ChatObject.canChangeChatInfo(chat)) {
                     editItemVisible = true;
@@ -15033,7 +15041,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             phoneNumber = null;
                         }
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
-                        detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), infoEndRow > phoneRow);
+                        String phoneSub = LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile);
+                        if (!isFragmentPhoneNumber && XModsConfig.contactStatusCountry.Bool() && phoneNumber != null) {
+                            String detectedCountry = XContactStatusHelper.getCountryFromPhone(phoneNumber);
+                            if (detectedCountry != null) {
+                                phoneSub = detectedCountry;
+                            }
+                        }
+                        detailCell.setTextAndValue(text, phoneSub, infoEndRow > phoneRow);
+                    } else if (position == xMutualRow) {
+                        detailCell.setTextAndValue(LocaleController.getString(R.string.XModsMutualValue), LocaleController.getString(R.string.XModsMutualLabel), infoEndRow > xMutualRow);
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
                         if (userInfo == null) return;
@@ -15936,7 +15953,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == restrictionReasonRow || position == idDcRow) {
+            } else if (position == phoneRow || position == xMutualRow || position == locationRow || position == numberRow || position == birthdayRow || position == restrictionReasonRow || position == idDcRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
@@ -17412,6 +17429,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, infoHeaderRowEmpty, sparseIntArray);
             put(++pointer, infoEndRowEmpty, sparseIntArray);
             put(++pointer, phoneRow, sparseIntArray);
+            put(++pointer, xMutualRow, sparseIntArray);
             put(++pointer, noteRow, sparseIntArray);
             put(++pointer, locationRow, sparseIntArray);
             put(++pointer, userInfoRow, sparseIntArray);

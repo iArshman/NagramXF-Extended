@@ -1756,6 +1756,7 @@ public class MediaCodecVideoConvertor {
         boolean isPhoto;
         MediaController.CropState cropState;
         boolean isRound;
+        boolean xRoundMask;
         MediaController.VideoConvertorListener callback;
         Integer gradientTopColor;
         Integer gradientBottomColor;
@@ -1809,6 +1810,7 @@ public class MediaCodecVideoConvertor {
             params.isPhoto = info.isPhoto;
             params.cropState = info.cropState;
             params.isRound = info.roundVideo;
+            params.xRoundMask = info.xRoundMask;
             params.callback = callback;
             params.gradientTopColor = info.gradientTopColor;
             params.gradientBottomColor = info.gradientBottomColor;

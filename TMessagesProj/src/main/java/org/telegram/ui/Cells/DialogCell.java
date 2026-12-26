@@ -150,6 +150,7 @@ import java.util.Objects;
 import java.util.Stack;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XDeletedDialogsHelper;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
@@ -1759,7 +1760,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         messageString = Emoji.replaceEmoji(stringBuilder, Theme.dialogs_messagePaint[paintIndex].getFontMetricsInt(), false);
                     }
                 } else {
-                    if (clearingDialog) {
+                    if (XDeletedDialogsHelper.shouldHideLastMessage(currentAccount, currentDialogId)) {
+                        currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
+                        messageString = XDeletedDialogsHelper.getDeletedLabel();
+                        showChecks = false;
+                    } else if (clearingDialog) {
                         currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
                         messageString = getString(R.string.HistoryCleared);
                     } else if (message == null) {

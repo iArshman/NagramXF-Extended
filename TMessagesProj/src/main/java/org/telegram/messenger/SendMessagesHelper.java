@@ -12449,7 +12449,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                 }
                 if (document == null) {
-                    if (videoEditedInfo != null && videoEditedInfo.notReadyYet) {
+                    if (videoEditedInfo != null && (videoEditedInfo.notReadyYet || videoEditedInfo.xRoundMask)) {
                         thumb = videoEditedInfo.thumb;
                     }
                     if (thumb == null) {
@@ -12543,7 +12543,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         fillVideoAttribute(videoPath, attributeVideo, null);
                     }
                 } else if (document.thumbs.isEmpty()) {
-                    if (videoEditedInfo != null && videoEditedInfo.notReadyYet) {
+                    if (videoEditedInfo != null && (videoEditedInfo.notReadyYet || videoEditedInfo.xRoundMask)) {
                         thumb = videoEditedInfo.thumb;
                     }
                     if (thumb == null) {

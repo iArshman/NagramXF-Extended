@@ -94,6 +94,7 @@ import tw.nekomimi.nekogram.ErrorDatabase;
 import tw.nekomimi.nekogram.NekoXConfig;
 import tw.nekomimi.nekogram.utils.DnsFactory;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
+import tw.nekomimi.nekogram.xmods.XNoCallsHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 @OptIn(markerClass = UnstableApi.class)
@@ -470,6 +471,9 @@ public class ConnectionsManager extends BaseController {
             return;
         }
         requestObject = hookedRequest;
+        if (XNoCallsHelper.shouldCancelRequest(requestObject)) {
+            return;
+        }
         requestObject = com.exteragram.messenger.feed.FeedRequestNormalizer.normalize(currentAccount, requestObject);
 
         try {
@@ -534,6 +538,9 @@ FileLog.e(finalRequestObject + " got error " + error.code + " " + error.text);
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("java received " + resp + (error != null ? " error = " + error : "") + " messageId = 0x" + Long.toHexString(requestMsgId));
                         FileLog.dumpResponseAndRequest(currentAccount, finalRequestObject, resp, error, requestMsgId, finalStartRequestTime, requestToken);
+                    }
+                    if (error == null && resp != null) {
+                        XNoCallsHelper.sanitizeResponse(resp);
                     }
                     PluginsHooks.PostRequestResult hookResult = PluginsController.getInstance().executePostRequestHook(requestName, currentAccount, resp, error);
                     if (hookResult == null) {

@@ -42,11 +42,15 @@ public class OutputSurface implements SurfaceTexture.OnFrameAvailableListener {
     private final Object mFrameSyncObject = new Object();
     private boolean mFrameAvailable;
     private TextureRenderer mTextureRender;
+    private org.telegram.utils.recorder.round.XRoundMask xRoundMask;
     private HandlerThread frameAvailableThread;
 
     public OutputSurface(MediaController.SavedFilterState savedFilterState, String imagePath, String paintPath, String blurPath, ArrayList<VideoEditedInfo.MediaEntity> mediaEntities, MediaController.CropState cropState, int w, int h, int originalW, int originalH, int rotation, float fps, boolean photo, Integer gradientTopColor, Integer gradientBottomColor, StoryEntry.HDRInfo hdrInfo, MediaCodecVideoConvertor.ConvertVideoParams params) {
         mTextureRender = new TextureRenderer(savedFilterState, imagePath, paintPath, blurPath, mediaEntities, cropState, w, h, originalW, originalH, rotation, fps, photo, gradientTopColor, gradientBottomColor, hdrInfo, params);
         mTextureRender.surfaceCreated();
+        if (params.xRoundMask) {
+            xRoundMask = new org.telegram.utils.recorder.round.XRoundMask(w);
+        }
         mSurfaceTexture = new SurfaceTexture(mTextureRender.getTextureId());
         // Without a handler the callback runs on the main thread, which is busy with conversion
         // progress updates, so each decoded frame waited for it before it could be drawn.
@@ -116,6 +120,10 @@ public class OutputSurface implements SurfaceTexture.OnFrameAvailableListener {
 //            EGL14.eglDestroyContext(mEGLDisplay, mEGLContext);
 //        }
 //        }
+        if (xRoundMask != null) {
+            xRoundMask.release();
+            xRoundMask = null;
+        }
         if (mTextureRender != null) {
             mTextureRender.release();
         }
@@ -167,6 +175,9 @@ public class OutputSurface implements SurfaceTexture.OnFrameAvailableListener {
 
     public void drawImage(long time) {
         mTextureRender.drawFrame(mSurfaceTexture, time);
+        if (xRoundMask != null) {
+            xRoundMask.draw(time);
+        }
     }
 
     @Override

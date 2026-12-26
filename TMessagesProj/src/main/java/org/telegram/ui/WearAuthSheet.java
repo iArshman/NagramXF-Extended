@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import tw.nekomimi.nekogram.xmods.XHideAccounts;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -219,6 +221,7 @@ public class WearAuthSheet {
         final ArrayList<Integer> accountNumbers = new ArrayList<>();
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (XHideAccounts.isHidden(a)) continue;
             if (UserConfig.getInstance(a).isClientActivated()) {
                 if (!ConnectionsManager.getInstance(a).isTestBackend()) {
                     nonTestAccount = a;

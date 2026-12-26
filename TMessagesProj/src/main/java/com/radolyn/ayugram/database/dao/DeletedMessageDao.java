@@ -184,4 +184,16 @@ public interface DeletedMessageDao {
 
     @Query("SELECT DISTINCT mediaPath FROM deletedmessage WHERE mediaPath IS NOT NULL AND mediaPath != '' AND mediaPath != '/'")
     List<String> getAllMediaPaths();
+
+    @Query("SELECT DISTINCT dialogId FROM deletedmessage WHERE userId = :userId")
+    List<Long> getDialogIds(long userId);
+
+    @Query("DELETE FROM deletedmessage")
+    void deleteAll();
+
+    @Query("SELECT DISTINCT userId FROM deletedmessage")
+    List<Long> getDistinctUserIds();
+
+    @Query("SELECT COUNT(*) FROM deletedmessage WHERE userId = :userId")
+    int getCountForUser(long userId);
 }

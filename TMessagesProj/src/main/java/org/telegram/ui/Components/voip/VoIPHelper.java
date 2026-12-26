@@ -60,6 +60,7 @@ import org.telegram.ui.Components.JoinCallByUrlAlert;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.GroupCallActivity;
 import org.telegram.ui.LaunchActivity;
+import tw.nekomimi.nekogram.xmods.XNoCallsHelper;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -83,6 +84,9 @@ public class VoIPHelper {
     }
 
     public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance, boolean confirmed) {
+        if (XNoCallsHelper.shouldBlockOutgoingPrivateCall(activity)) {
+            return;
+        }
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;
@@ -146,7 +150,7 @@ public class VoIPHelper {
 	}
 
 	public static void startCall(TLRPC.Chat chat, TLRPC.InputPeer peer, String hash, boolean createCall, Boolean checkJoiner, Activity activity, BaseFragment fragment, AccountInstance accountInstance) {
-		if (activity == null) {
+		if (activity == null || XNoCallsHelper.shouldBlockGroupCall(activity)) {
 			return;
 		}
 		if (ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState() != ConnectionsManager.ConnectionStateConnected) {
@@ -839,7 +843,7 @@ public class VoIPHelper {
 	}
 
     public static void showGroupCallAlert(BaseFragment fragment, TLRPC.Chat currentChat, TLRPC.InputPeer peer, boolean recreate, AccountInstance accountInstance) {
-        if (fragment == null || fragment.getParentActivity() == null) {
+        if (fragment == null || fragment.getParentActivity() == null || XNoCallsHelper.shouldBlockGroupCall(fragment.getParentActivity())) {
             return;
         }
 		JoinCallAlert.checkFewUsers(fragment.getParentActivity(), -currentChat.id, accountInstance, param -> startCall(currentChat, peer, null, true, fragment.getParentActivity(), fragment, accountInstance));

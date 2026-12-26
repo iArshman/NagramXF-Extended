@@ -103,6 +103,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 import me.vkryl.android.animator.ReplaceAnimator;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XModsConfig;
 import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 @SuppressLint("ViewConstructor")
@@ -648,11 +649,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                     currentTitle = str;
                 }
             } else {
-                currentTitle = menuItemsOffset < dp(50) ? null :
+                currentTitle = (menuItemsOffset < dp(50) && !XModsConfig.classicStoriesHeader.Bool()) ? null :
                     LocaleController.getString(R.string.MyStory);
             }
         } else {
-            currentTitle = menuItemsOffset < dp(50) ? null :
+            currentTitle = (menuItemsOffset < dp(50) && !XModsConfig.classicStoriesHeader.Bool()) ? null :
                 LocaleController.formatPluralString("Stories", totalCount);
         }
 

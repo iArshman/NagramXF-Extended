@@ -163,6 +163,20 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private native int writeFrame(ByteBuffer frame, int len);
 
     private native void stopRecord();
+    public int xStartRecord(String path, int sampleRate) { return startRecord(path, sampleRate); }
+    public int xWriteFrame(ByteBuffer frame, int len) { return writeFrame(frame, len); }
+    public void xStopRecord() { stopRecord(); }
+    private native void xSetRecordBitrate(int value);
+    public void xEncodeOnRecordQueue(int bitrate, Runnable task) {
+        recordQueue.postRunnable(() -> {
+            xSetRecordBitrate(bitrate);
+            try {
+                task.run();
+            } finally {
+                xSetRecordBitrate(30 * 1024);
+            }
+        });
+    }
 
     public static native boolean cropOpusFile(String source, String destination, long startMs, long endMs);
 

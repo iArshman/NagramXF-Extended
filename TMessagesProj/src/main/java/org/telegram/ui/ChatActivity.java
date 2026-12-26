@@ -425,6 +425,9 @@ import me.vkryl.core.reference.ReferenceList;
 
 import tw.nekomimi.nekogram.RecentDialogsStore;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XDelayForwardHelper;
+import tw.nekomimi.nekogram.xmods.XModsConfig;
+import tw.nekomimi.nekogram.xmods.XNoCallsHelper;
 import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.RegexChatFiltersListActivity;
@@ -5261,7 +5264,7 @@ public class ChatActivity extends BaseFragment implements
                 audioCallIconItem = menu.lazilyAddItem(call, R.drawable.call, themeDelegate);
                 audioCallIconItem.setContentDescription(LocaleController.getString(R.string.Call));
                 userFull = getMessagesController().getUserFull(currentUser.id);
-                if (userFull != null && userFull.phone_calls_available) {
+                if (userFull != null && userFull.phone_calls_available && !XNoCallsHelper.hidePrivateCallIcons()) {
                     showAudioCallAsIcon = !inPreviewMode;
                     audioCallIconItem.setVisibility(View.VISIBLE);
                 } else {
@@ -5413,7 +5416,7 @@ public class ChatActivity extends BaseFragment implements
             if (currentUser != null && chatMode != MODE_SAVED) {
                 headerItem.lazilyAddSubItem(call, R.drawable.msg_callback, LocaleController.getString(R.string.Call));
                 headerItem.lazilyAddSubItem(video_call, R.drawable.msg_videocall, LocaleController.getString(R.string.VideoCall));
-                if (userFull != null && userFull.phone_calls_available) {
+                if (userFull != null && userFull.phone_calls_available && !XNoCallsHelper.hidePrivateCallIcons()) {
                     headerItem.showSubItem(call);
                     if (userFull.video_calls_available) {
                         headerItem.showSubItem(video_call);
@@ -5498,7 +5501,9 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.lazilyAddColoredGap();
             }
             if (!isTopic) {
-                if (NaConfig.INSTANCE.getChatMenuItemDeleteOwnMessages().Bool() && (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat))) {
+                boolean xDeleteOwn = XModsConfig.msgsDeleterEnabled.Bool() && chatMode == MODE_DEFAULT && currentUser != null && !currentUser.self && !DialogObject.isEncryptedDialog(dialog_id);
+                boolean xDeleteOwnGroup = XModsConfig.msgsDeleterEnabled.Bool() && chatMode == MODE_DEFAULT && (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat));
+                if (xDeleteOwn || xDeleteOwnGroup || NaConfig.INSTANCE.getChatMenuItemDeleteOwnMessages().Bool() && (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat))) {
                     headerItem.lazilyAddSubItem(nkheaderbtn_zibi, R.drawable.msg_delete, LocaleController.getString(R.string.DeleteAllFromSelf));
                 }
                 if (ChatObject.isChannel(currentChat) && !currentChat.creator) {
@@ -22628,7 +22633,7 @@ public class ChatActivity extends BaseFragment implements
                 final boolean spam = isSpamMarkedDialog();
                 final boolean premium = !spam && getMessagesController().isPremiumUser(currentUser);
                 final TLRPC.EmojiStatus emojiStatus = !spam && !titleEmojiStatusHidden ? currentUser.emoji_status : null;
-                if (!TextUtils.isEmpty(currentUser.phone)) {
+                if (!TextUtils.isEmpty(currentUser.phone) && (!XModsConfig.alwaysShowNameInChat.Bool() || TextUtils.isEmpty(UserObject.getUserName(currentUser)))) {
                     avatarContainer.setTitle(PhoneFormat.getInstance().format("+" + currentUser.phone), currentUser.scam, currentUser.fake, spam, currentUser.verified, premium, emojiStatus, animated);
                 } else {
                     avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, spam, currentUser.verified, premium, emojiStatus, animated);
@@ -33633,7 +33638,7 @@ public class ChatActivity extends BaseFragment implements
         super.setInPreviewMode(value);
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
-            if (userFull != null && userFull.phone_calls_available) {
+            if (userFull != null && userFull.phone_calls_available && !XNoCallsHelper.hidePrivateCallIcons()) {
                 showAudioCallAsIcon = !inPreviewMode;
                 audioCallIconItem.setVisibility(View.VISIBLE);
             } else {
@@ -37770,6 +37775,7 @@ public class ChatActivity extends BaseFragment implements
                 createDeleteMessagesAlert(selectedObject, selectedObjectGroup, true);
                 break;
             }
+            case XDelayForwardHelper.OPTION_DELAY_FORWARD:
             case OPTION_FORWARD: {
                 if (getMessagesController().isFrozen()) {
                     AccountFrozenAlert.show(currentAccount);
@@ -37798,6 +37804,9 @@ public class ChatActivity extends BaseFragment implements
                 args.putBoolean("canSelectTopics", true);
                 DialogsActivity fragment = new DialogsActivity(args);
                 fragment.setDelegate(this);
+                if (option == XDelayForwardHelper.OPTION_DELAY_FORWARD) {
+                    XDelayForwardHelper.markPending(fragment);
+                }
                 presentFragment(fragment);
                 break;
             }
@@ -39180,6 +39189,34 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             }
+        }
+
+        if (!fragment.isQuote && XDelayForwardHelper.consumePending(fragment)) {
+            if (fragment.resetDelegate) {
+                fragment.setDelegate(null);
+            }
+            if (forwardingMessage != null) {
+                forwardingMessage = null;
+                forwardingMessageGroup = null;
+            } else {
+                for (int a = 1; a >= 0; a--) {
+                    selectedMessagesCanCopyIds[a].clear();
+                    selectedMessagesCanStarIds[a].clear();
+                    selectedMessagesIds[a].clear();
+                }
+                hideActionMode();
+                updatePinnedMessageView(true);
+                updateVisibleRows();
+            }
+            messagePreviewParams = null;
+            hideFieldPanel(false);
+            fragment.finishFragment();
+            XDelayForwardHelper.scheduleForward(
+                    this, currentAccount, fmessages, dids, message,
+                    noForwardQuote, noForwardCaption, notify,
+                    scheduleDate, scheduleRepeatPeriod, getSendMonoForumPeerId(), getMessageChatSendParams()
+            );
+            return true;
         }
 
         if (!fragment.isQuote && (dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
@@ -49959,7 +49996,8 @@ public class ChatActivity extends BaseFragment implements
             updateActionModeTitle();
             updateVisibleRows();
         } else if (id == nkheaderbtn_zibi) {
-            getMessageHelper().createDeleteHistoryAlert(ChatActivity.this, currentChat, forumTopic, mergeDialogId, themeDelegate);
+            int xThreadId = isThreadChat() && forumTopic == null ? (int) threadMessageId : 0;
+            getMessageHelper().createDeleteHistoryAlert(ChatActivity.this, currentChat, currentUser, forumTopic, xThreadId != 0 ? 0 : mergeDialogId, xThreadId, themeDelegate);
         } else if (id == nkbtn_clearDeleted) {
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
             builder.setTitle(LocaleController.getString(R.string.ClearDeleted));
@@ -52728,6 +52766,11 @@ public class ChatActivity extends BaseFragment implements
                         items.add(LocaleController.getString(R.string.Forward));
                         options.add(OPTION_FORWARD);
                         icons.add(NaConfig.INSTANCE.getShowNoQuoteForward().Bool() ? R.drawable.msg_forward : R.drawable.msg_forward_noquote);
+                    }
+                    if (XModsConfig.delayForwardEnabled.Bool()) {
+                        items.add(LocaleController.formatString(R.string.XModsDelayForwardTitle, XModsConfig.getDelayForwardSeconds()));
+                        options.add(XDelayForwardHelper.OPTION_DELAY_FORWARD);
+                        icons.add(R.drawable.msg_calendar2);
                     }
                 }
                 // --- NagramX Start ---

@@ -64,4 +64,34 @@ public interface SpyDao {
 
     @Query("DELETE FROM SpyLastSeen")
     void deleteAllLastSeen();
+
+    @Query("SELECT DISTINCT dialogId FROM SpyMessageRead WHERE userId = :userId")
+    List<Long> getReadDialogIds(long userId);
+
+    @Query("SELECT DISTINCT dialogId FROM SpyMessageContentsRead WHERE userId = :userId")
+    List<Long> getContentsReadDialogIds(long userId);
+
+    @Query("SELECT COUNT(*) FROM SpyMessageRead WHERE userId = :userId AND dialogId = :dialogId")
+    int getReadCountForDialog(long userId, long dialogId);
+
+    @Query("SELECT COUNT(*) FROM SpyMessageContentsRead WHERE userId = :userId AND dialogId = :dialogId")
+    int getContentsReadCountForDialog(long userId, long dialogId);
+
+    @Query("SELECT userId FROM SpyLastSeen")
+    List<Long> getLastSeenUserIds();
+
+    @Query("DELETE FROM SpyLastSeen WHERE userId = :userId")
+    void deleteLastSeenForUser(long userId);
+
+    @Query("SELECT DISTINCT userId FROM SpyMessageRead")
+    List<Long> getReadUserIds();
+
+    @Query("SELECT DISTINCT userId FROM SpyMessageContentsRead")
+    List<Long> getContentsReadUserIds();
+
+    @Query("SELECT COUNT(*) FROM SpyMessageRead WHERE userId = :userId")
+    int getReadCountForUser(long userId);
+
+    @Query("SELECT COUNT(*) FROM SpyMessageContentsRead WHERE userId = :userId")
+    int getContentsReadCountForUser(long userId);
 }

@@ -61,6 +61,7 @@ public class VideoEditedInfo {
     public long estimatedSize;
     public long estimatedDuration;
     public boolean roundVideo;
+    public boolean xRoundMask;
     public boolean muted;
     public float volume = 1f;
     public long originalDuration;
@@ -566,6 +567,9 @@ public class VideoEditedInfo {
             } else {
                 serializedData.writeInt32(TLRPC.TL_null.constructor);
             }
+            if (xRoundMask) {
+                serializedData.writeInt32(0x584D534B);
+            }
             filters = Utilities.bytesToHex(serializedData.toByteArray());
             serializedData.cleanup();
         } else {
@@ -715,6 +719,9 @@ public class VideoEditedInfo {
                                 }
                             }
                         }
+                        if (serializedData.remaining() >= 4 && serializedData.readInt32(false) == 0x584D534B) {
+                            xRoundMask = true;
+                        }
                         serializedData.cleanup();
                     }
                 } else {
@@ -750,7 +757,7 @@ public class VideoEditedInfo {
     }
 
     public boolean canAutoPlaySourceVideo() {
-        return roundVideo;
+        return roundVideo && !xRoundMask;
     }
 
     public static class Part extends TLObject {

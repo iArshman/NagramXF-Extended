@@ -1,6 +1,8 @@
 
 package tw.nekomimi.nekogram;
 
+import tw.nekomimi.nekogram.xmods.XHideAccounts;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
@@ -417,7 +419,7 @@ public class ChatHistoryActivity extends BaseFragment {
 
         int visibleAccounts = 0;
         for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
-            if (UserConfig.getInstance(i).isClientActivated() && !PasscodeHelper.isAccountHidden(i)) {
+            if (UserConfig.getInstance(i).isClientActivated() && !PasscodeHelper.isAccountHidden(i) && !XHideAccounts.isHidden(i)) {
                 visibleAccounts++;
             }
         }
@@ -471,7 +473,7 @@ public class ChatHistoryActivity extends BaseFragment {
         ArrayList<Integer> accountIds = new ArrayList<>();
 
         for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
-            if (UserConfig.getInstance(i).isClientActivated() && !PasscodeHelper.isAccountHidden(i)) {
+            if (UserConfig.getInstance(i).isClientActivated() && !PasscodeHelper.isAccountHidden(i) && !XHideAccounts.isHidden(i)) {
                 TLRPC.User user = UserConfig.getInstance(i).getCurrentUser();
                 if (user != null) {
                     String name = ContactsController.formatName(user.first_name, user.last_name);

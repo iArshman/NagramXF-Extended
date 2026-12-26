@@ -346,6 +346,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.xmods.XMediaTransformer;
 import tw.nekomimi.nekogram.NekoXConfig;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
 import com.radolyn.ayugram.AyuForward;
@@ -7803,6 +7804,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
 
+            XMediaTransformer.addPhotoViewerOptions(options, isCurrentVideo, parentChatActivity);
             if (options.getItemsCount() == 0) return false;
 
             options.setGravity(Gravity.RIGHT).show();
@@ -8545,6 +8547,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     return;
                 }
             }
+            if (!replace && XMediaTransformer.handlePhotoViewerSend(this, imagesArrLocals, currentIndex, videoEditedInfo, parentChatActivity, currentAccount, notify, scheduleDate, scheduleRepeatPeriod)) {
+                doneButtonPressed = false;
+                return;
+            }
             doneButtonPressed = true;
             if (videoEditedInfo != null) {
                 long sizeToCheck = (long) (videoEditedInfo.estimatedSize * 0.9f);
@@ -8816,6 +8822,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
         }
+    }
+
+    public void xPause() {
+        pauseVideoOrWeb();
+    }
+
+    public void xTriggerSend() {
+        sendPressed(!AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0, 0);
     }
 
     private boolean canUseViewerForward(MessageObject messageObject, boolean noforwards) {

@@ -1,6 +1,8 @@
 
 package org.telegram.ui.Cells;
 
+import tw.nekomimi.nekogram.xmods.XHideAccounts;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -231,6 +233,9 @@ public class DrawerProfileCell extends FrameLayout implements NotificationCenter
             });
         });
         darkThemeBackgroundView.setOnLongClickListener(e -> {
+            if (XHideAccounts.onThemeButtonLongPress(e)) {
+                return true;
+            }
             if (drawerLayoutContainer != null) {
                 drawerLayoutContainer.presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_BASIC));
             }

@@ -68,6 +68,7 @@ import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
 import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.helpers.SettingsSearchResult;
 import tw.nekomimi.nekogram.utils.AlertUtil;
+import tw.nekomimi.nekogram.xmods.XModsActivity;
 
 public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
@@ -84,6 +85,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private int appearanceRow;
     private int ayuMomentsRow;
     private int translatorRow;
+    private int xModsRow;
     private int chatRow;
     private int pluginsRow;
     private int passcodeRow;
@@ -102,6 +104,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         appearanceRow = addRow();
         ayuMomentsRow = addRow();
         translatorRow = addRow();
+        xModsRow = addRow();
         chatRow = addRow();
         if (PluginsController.isPluginEngineSupported()) {
             pluginsRow = addRow();
@@ -403,6 +406,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             CloudSettingsHelper.getInstance().showDialog(NekoSettingsActivity.this);
         } else if (position == translatorRow) {
             presentFragment(new NekoTranslatorSettingsActivity());
+        } else if (position == xModsRow) {
+            presentFragment(new XModsActivity());
         } else if (position == aboutRow) {
             presentFragment(new NekoAboutActivity());
         }
@@ -439,6 +444,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                         textCell.setTextAndIcon(getString(R.string.AyuMoments), R.drawable.msg2_reactions2, true);
                     } else if (position == translatorRow) {
                         textCell.setTextAndIcon(getString(R.string.TranslatorSettings), R.drawable.ic_translate, true);
+                    } else if (position == xModsRow) {
+                        textCell.setTextAndIcon(getString(R.string.XMods), R.drawable.baseline_tune_24, true);
                     } else if (position == pluginsRow) {
                         textCell.setTextAndIcon(getString(R.string.Plugins), R.drawable.msg_plugins, true);
                     } else if (position == passcodeRow) {
@@ -460,7 +467,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == categoriesEndRow || position == cloudSyncEndRow) {
                 return TYPE_SHADOW;
-            } else if (position == chatRow || position == generalRow || position == appearanceRow || position == ayuMomentsRow || position == pluginsRow || position == passcodeRow || position == experimentRow || position == cloudSyncRow || position == translatorRow || position == aboutRow) {
+            } else if (position == chatRow || position == generalRow || position == appearanceRow || position == ayuMomentsRow || position == pluginsRow || position == passcodeRow || position == experimentRow || position == cloudSyncRow || position == translatorRow || position == xModsRow || position == aboutRow) {
                 return TYPE_TEXT;
             }
             return TYPE_SHADOW;
